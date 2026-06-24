@@ -1,0 +1,6 @@
+{
+  "name": "Sada — Smart Podcast Studio",
+  "description": "Sada is a premium AI-powered platform for podcasters. Transcribe, summarize, and generate social media content for your episodes in minutes with full Arabic & English native layouts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
