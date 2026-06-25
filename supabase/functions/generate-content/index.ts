@@ -155,40 +155,32 @@ Deno.serve(async (req: Request) => {
       }
 
     } else {
-      // ملف كبير — تقسيم إلى أجزاء
-      const chunks = Math.ceil(totalSize / MAX_CHUNK);
-      console.log(`Large file — splitting into ${chunks} chunks`);
-      const transcripts: string[] = [];
+      // ملف كبير — معالجة أول 24MB فقط (≈ أول 40-45 دقيقة)
+      const totalMinutes = Math.round(totalSize / 1024 / 1024 / 0.5); // تقدير تقريبي
+      console.log(`Large file (${(totalSize / 1024 / 1024).toFixed(2)}MB) — processing first 24MB only`);
 
-      for (let i = 0; i < chunks; i++) {
-        const start = i * MAX_CHUNK;
-        const end = Math.min(start + MAX_CHUNK, totalSize);
-        const chunkBuffer = audioBuffer.slice(start, end);
+      const firstChunk = audioBuffer.slice(0, MAX_CHUNK);
 
-        console.log(`Chunk ${i + 1}/${chunks}: ${(chunkBuffer.byteLength / 1024 / 1024).toFixed(2)}MB`);
+      const formData = new FormData();
+      formData.append('file', new Blob([firstChunk], { type: 'audio/mpeg' }), 'audio.mp3');
+      formData.append('model', 'whisper-large-v3-turbo');
+      if (project.language === 'ar') formData.append('language', 'ar');
 
-        const formData = new FormData();
-        formData.append('file', new Blob([chunkBuffer], { type: 'audio/mpeg' }), `chunk_${i + 1}.mp3`);
-        formData.append('model', 'whisper-large-v3-turbo');
-        if (project.language === 'ar') formData.append('language', 'ar');
-
-        try {
-          const chunkText = await transcribeWithRetry(formData, groqKey, `chunk-${i + 1}/${chunks}`);
-          if (chunkText) transcripts.push(chunkText);
-        } catch (groqErr) {
-          console.log(`GROQ_CHUNK_${i + 1}_FAILED:`, String(groqErr));
-          await supabaseAdmin
-            .from('projects')
-            .update({ status: 'failed', error_message: `فشل تفريغ الجزء ${i + 1} من ${chunks}` })
-            .eq('id', projectId);
-          return new Response(
-            JSON.stringify({ error: 'فشل تفريغ الصوت', details: String(groqErr) }),
-            { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          );
-        }
+      try {
+        transcript = await transcribeWithRetry(formData, groqKey, 'first-chunk');
+        // نضيف ملاحظة في نهاية النص لتوضيح أن المعالجة جزئية
+        transcript += `\n\n[ملاحظة: الحلقة أطول من 45 دقيقة — تم توليد المحتوى من أول 45 دقيقة فقط]`;
+      } catch (groqErr) {
+        console.log('GROQ_FIRST_CHUNK_FAILED:', String(groqErr));
+        await supabaseAdmin
+          .from('projects')
+          .update({ status: 'failed', error_message: 'فشل تفريغ الصوت' })
+          .eq('id', projectId);
+        return new Response(
+          JSON.stringify({ error: 'فشل تفريغ الصوت', details: String(groqErr) }),
+          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
       }
-
-      transcript = transcripts.join(' ');
     }
 
     if (!transcript || transcript.trim().length < 20) {

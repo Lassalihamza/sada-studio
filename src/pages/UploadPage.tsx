@@ -8,8 +8,11 @@ import { PageHeader } from '../components/shared/PageHeader';
 import { Button } from '../components/ui/Button';
 import { GlassCard } from '../components/ui/GlassCard';
 import { WaveformMini } from '../components/dashboard/WaveformMini';
-import { UploadCloud, FileAudio, Check, AlertCircle, Sparkles, AlertTriangle, ArrowLeft, ArrowRight } from 'lucide-react';
+import { UploadCloud, FileAudio, Check, AlertCircle, Sparkles, AlertTriangle, ArrowLeft, ArrowRight, Info } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+
+const MAX_UPLOAD_MB = 50;
+const PARTIAL_PROCESS_MB = 24;
 
 export const UploadPage: React.FC = () => {
   const { isRtl } = useLanguage();
@@ -41,6 +44,9 @@ export const UploadPage: React.FC = () => {
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   };
 
+  // هل الملف يتجاوز 24MB؟
+  const isLargeFile = file ? file.size > PARTIAL_PROCESS_MB * 1024 * 1024 : false;
+
   // Safe file handling
   const handleFileChange = (selectedFile: File) => {
     if (!selectedFile) return;
@@ -48,6 +54,15 @@ export const UploadPage: React.FC = () => {
     // Reject non-audio
     if (!selectedFile.type.startsWith('audio/') && !selectedFile.name.endsWith('.mp3') && !selectedFile.name.endsWith('.wav') && !selectedFile.name.endsWith('.m4a')) {
       alert(isRtl ? 'عذراً! نرجو رفع ملفات صوتية فقط (MP3, WAV, M4A)' : 'Please upload audio files only (MP3, WAV, M4A)');
+      return;
+    }
+
+    // رفض الملفات التي تتجاوز 50MB
+    if (selectedFile.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      alert(isRtl
+        ? `حجم الملف يتجاوز ${MAX_UPLOAD_MB} ميجابايت. يرجى رفع ملف أصغر.`
+        : `File size exceeds ${MAX_UPLOAD_MB}MB limit. Please upload a smaller file.`
+      );
       return;
     }
 
@@ -144,6 +159,32 @@ export const UploadPage: React.FC = () => {
         }
       />
 
+      {/* ── Banner تحذير الملف الكبير ── */}
+      <AnimatePresence>
+        {isLargeFile && !isUploading && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.3 }}
+            className="mt-4 flex items-start gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25"
+          >
+            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-semibold text-amber-300 font-cairo">
+                {isRtl ? 'الملف أكبر من 24 ميجابايت' : 'File exceeds 24MB'}
+              </p>
+              <p className="text-xs text-amber-400/80 leading-relaxed font-cairo">
+                {isRtl
+                  ? `حجم ملفك ${(file!.size / 1024 / 1024).toFixed(1)} ميجابايت. سيتم رفعه كاملاً، لكن المعالجة ستتم على أول 45 دقيقة فقط من الحلقة. الجزء الباقي لن يُحلَّل في هذه النسخة.`
+                  : `Your file is ${(file!.size / 1024 / 1024).toFixed(1)}MB. It will upload fully, but only the first ~45 minutes will be processed. The rest will not be analyzed in this version.`
+                }
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-8 mt-6">
         {/* Left Column: Dropzone/Progress */}
         <div className="w-full min-w-0">
@@ -216,7 +257,7 @@ export const UploadPage: React.FC = () => {
                         }}
                         className="h-10 px-4 text-xs font-semibold rounded-xl"
                       >
-                        {isRtl ? 'استبدال الملف الغنائي' : 'Choose Different File'}
+                        {isRtl ? 'استبدال الملف' : 'Choose Different File'}
                       </Button>
                     </div>
                   ) : (
@@ -230,9 +271,19 @@ export const UploadPage: React.FC = () => {
                       <p className="text-xs md:text-sm text-white/50 mb-3 font-cairo">
                         {isRtl ? 'أو اضغط لاختيار الملف يدوياً من جهازك' : 'Or browse directory to upload manually'}
                       </p>
-                      <span className="text-[10px] text-white/30 font-mono tracking-wider bg-white/[0.02]/30 px-3 py-1.5 rounded-full border border-white/5">
-                        MP3 · WAV · M4A — {isRtl ? 'حتى 50 ميجابايت' : 'up to 500 MB'}
-                      </span>
+                      {/* ── معلومات الحجم والمعالجة ── */}
+                      <div className="flex flex-col items-center gap-2">
+                        <span className="text-[10px] text-white/30 font-mono tracking-wider px-3 py-1.5 rounded-full border border-white/5 bg-white/[0.02]">
+                          MP3 · WAV · M4A — {isRtl ? 'حتى 50 ميجابايت' : 'up to 50MB'}
+                        </span>
+                        <span className="flex items-center gap-1.5 text-[10px] text-amber-400/60 font-cairo px-3 py-1 rounded-full border border-amber-500/10 bg-amber-500/[0.03]">
+                          <Info className="w-3 h-3 shrink-0" />
+                          {isRtl
+                            ? 'الملفات أكبر من 24 ميجابايت: تُعالَج أول 45 دقيقة فقط'
+                            : 'Files over 24MB: only first 45 min will be processed'
+                          }
+                        </span>
+                      </div>
                     </div>
                   )}
                 </div>
