@@ -148,13 +148,14 @@ export const RegisterPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+              // بعد — isValid يظهر فقط عندما يكون هناك قيمة فعلية
               <Input
                 label={isRtl ? 'الاسم الكامل' : 'Full Name'}
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 error={nameError}
-                isValid={fullName.trim().length >= 3}
+                isValid={fullName.trim().length >= 3 && fullName.trim().length > 0}
                 required
               />
 
@@ -164,7 +165,7 @@ export const RegisterPage: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 error={emailError}
-                isValid={/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)}
+                isValid={email.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)}
                 required
               />
 
@@ -177,7 +178,6 @@ export const RegisterPage: React.FC = () => {
                 isValid={password.length >= 6}
                 required
               />
-
               <label className="flex items-start gap-3 mt-1.5 mb-5 select-none cursor-pointer">
                 <input
                   type="checkbox"
