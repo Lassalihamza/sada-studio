@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 
 interface MarqueeProps {
   items: (string | { name: string; color: string; text: string })[];
@@ -8,6 +9,17 @@ interface MarqueeProps {
 
 const Marquee: React.FC<MarqueeProps> = ({ items, direction = 'left', isPlatform = false }) => {
   const trackRef = useRef<HTMLDivElement>(null);
+  const { isRtl } = useLanguage();
+
+  // في RTL نعكس الاتجاه
+  const effectiveDirection = isRtl
+    ? (direction === 'left' ? 'right' : 'left')
+    : direction;
+
+  const animName = effectiveDirection === 'left' ? 'seamless-left' : 'seamless-right';
+  
+  // الشريطان بنفس السرعة تقريباً
+  const duration = direction === 'left' ? '28s' : '30s';
 
   const renderItem = (item: typeof items[0], key: string) => {
     if (isPlatform && typeof item === 'object') {
@@ -35,16 +47,13 @@ const Marquee: React.FC<MarqueeProps> = ({ items, direction = 'left', isPlatform
     );
   };
 
-  // نسختان فقط — الـ animation تتحرك -50% فتعود لنفس النقطة بسلاسة
-  const duration = direction === 'left' ? '28s' : '34s';
-  const animName = direction === 'left' ? 'seamless-left' : 'seamless-right';
-
   return (
     <div
       className="relative overflow-hidden w-full"
       style={{
         maskImage: 'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
         WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
+        direction: 'ltr', // دائماً LTR للـ marquee بغض النظر عن لغة الصفحة
       }}
       onMouseEnter={() => {
         if (trackRef.current) trackRef.current.style.animationPlayState = 'paused';
@@ -61,9 +70,7 @@ const Marquee: React.FC<MarqueeProps> = ({ items, direction = 'left', isPlatform
           willChange: 'transform',
         }}
       >
-        {/* النسخة الأولى */}
         {items.map((item, i) => renderItem(item, `a-${i}`))}
-        {/* النسخة الثانية — مطابقة تماماً لضمان الاستمرارية */}
         {items.map((item, i) => renderItem(item, `b-${i}`))}
       </div>
     </div>
