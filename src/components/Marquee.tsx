@@ -8,8 +8,6 @@ interface MarqueeProps {
 
 const Marquee: React.FC<MarqueeProps> = ({ items, direction = 'left', isPlatform = false }) => {
   const trackRef = useRef<HTMLDivElement>(null);
-  const animName = direction === 'left' ? 'sada-scroll-left' : 'sada-scroll-right';
-  const duration = direction === 'left' ? '38s' : '44s';
 
   const renderItem = (item: typeof items[0], key: string) => {
     if (isPlatform && typeof item === 'object') {
@@ -19,7 +17,10 @@ const Marquee: React.FC<MarqueeProps> = ({ items, direction = 'left', isPlatform
           className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/5 font-mono text-xs flex-shrink-0 select-none"
           style={{ backgroundColor: item.color, color: item.text }}
         >
-          <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: item.text }} />
+          <span
+            className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+            style={{ backgroundColor: item.text }}
+          />
           {item.name}
         </span>
       );
@@ -34,6 +35,10 @@ const Marquee: React.FC<MarqueeProps> = ({ items, direction = 'left', isPlatform
     );
   };
 
+  // نسختان فقط — الـ animation تتحرك -50% فتعود لنفس النقطة بسلاسة
+  const duration = direction === 'left' ? '28s' : '34s';
+  const animName = direction === 'left' ? 'seamless-left' : 'seamless-right';
+
   return (
     <div
       className="relative overflow-hidden w-full"
@@ -41,26 +46,25 @@ const Marquee: React.FC<MarqueeProps> = ({ items, direction = 'left', isPlatform
         maskImage: 'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
         WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
       }}
+      onMouseEnter={() => {
+        if (trackRef.current) trackRef.current.style.animationPlayState = 'paused';
+      }}
+      onMouseLeave={() => {
+        if (trackRef.current) trackRef.current.style.animationPlayState = 'running';
+      }}
     >
       <div
         ref={trackRef}
         className="flex gap-6 w-max"
         style={{
           animation: `${animName} ${duration} linear infinite`,
-        }}
-        onMouseEnter={() => {
-          if (trackRef.current) trackRef.current.style.animationPlayState = 'paused';
-        }}
-        onMouseLeave={() => {
-          if (trackRef.current) trackRef.current.style.animationPlayState = 'running';
+          willChange: 'transform',
         }}
       >
-        {/* Set 1 */}
+        {/* النسخة الأولى */}
         {items.map((item, i) => renderItem(item, `a-${i}`))}
-        {/* Set 2 — seamless duplicate */}
+        {/* النسخة الثانية — مطابقة تماماً لضمان الاستمرارية */}
         {items.map((item, i) => renderItem(item, `b-${i}`))}
-        {/* Set 3 — extra copy ensures no gap at any screen width */}
-        {items.map((item, i) => renderItem(item, `c-${i}`))}
       </div>
     </div>
   );

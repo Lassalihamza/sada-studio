@@ -701,12 +701,23 @@ body {
 .marquee-wrapper:hover .marquee-track {
   animation-play-state: paused;
 }
+/* ── Seamless Marquee ── */
+@keyframes seamless-left {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes seamless-right {
+  0%   { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+
 @keyframes sada-scroll-left {
   0%   { transform: translateX(0); }
-  100% { transform: translateX(-33.3333%); }
+  100% { transform: translateX(-50%); }
 }
 
 @keyframes sada-scroll-right {
-  0%   { transform: translateX(-33.3333%); }
+  0%   { transform: translateX(-50%); }
   100% { transform: translateX(0); }
 }
