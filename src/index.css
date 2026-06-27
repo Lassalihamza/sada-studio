@@ -704,3 +704,7 @@ body {
   0%   { transform: translateX(-50%); }
   100% { transform: translateX(0%); }
 }
+* { -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable] { 
+  -webkit-user-select: text; user-select: text; 
+}
