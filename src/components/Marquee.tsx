@@ -16,10 +16,10 @@ const Marquee: React.FC<MarqueeProps> = ({ items, direction = 'left', isPlatform
     ? (direction === 'left' ? 'right' : 'left')
     : direction;
 
-  const animName = effectiveDirection === 'left' ? 'seamless-left' : 'seamless-right';
-  
-  // الشريطان بنفس السرعة تقريباً
+  // كلا الشريطين يستخدمان نفس الـ keyframe
+  // الشريط الثاني يعكس بـ animation-direction: reverse
   const duration = direction === 'left' ? '28s' : '30s';
+  const animationDirection = effectiveDirection === 'left' ? 'normal' : 'reverse';
 
   const renderItem = (item: typeof items[0], key: string) => {
     if (isPlatform && typeof item === 'object') {
@@ -53,7 +53,7 @@ const Marquee: React.FC<MarqueeProps> = ({ items, direction = 'left', isPlatform
       style={{
         maskImage: 'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
         WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
-        direction: 'ltr', // دائماً LTR للـ marquee بغض النظر عن لغة الصفحة
+        direction: 'ltr',
       }}
       onMouseEnter={() => {
         if (trackRef.current) trackRef.current.style.animationPlayState = 'paused';
@@ -66,7 +66,11 @@ const Marquee: React.FC<MarqueeProps> = ({ items, direction = 'left', isPlatform
         ref={trackRef}
         className="flex gap-6 w-max"
         style={{
-          animation: `${animName} ${duration} linear infinite`,
+          animationName: 'seamless-left',
+          animationDuration: duration,
+          animationTimingFunction: 'linear',
+          animationIterationCount: 'infinite',
+          animationDirection: animationDirection,
           willChange: 'transform',
         }}
       >
