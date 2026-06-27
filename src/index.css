@@ -704,7 +704,3 @@ body {
   0%   { transform: translateX(-50%); }
   100% { transform: translateX(0%); }
 }
-@keyframes sonicBreath {
-  0%, 100% { transform: translate(-50%, -50%) scale(1);    opacity: inherit; }
-  50%       { transform: translate(-50%, -50%) scale(1.06); opacity: 0.4; }
-}
