@@ -701,3 +701,12 @@ body {
 .marquee-wrapper:hover .marquee-track {
   animation-play-state: paused;
 }
+@keyframes sada-scroll-left {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-33.3333%); }
+}
+
+@keyframes sada-scroll-right {
+  0%   { transform: translateX(-33.3333%); }
+  100% { transform: translateX(0); }
+}
