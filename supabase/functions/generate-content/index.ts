@@ -5,27 +5,53 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const PROMPT_TEMPLATE = (transcript: string, language: string) => `
-أنت مساعد متخصص في تحليل حلقات البودكاست وإنتاج محتوى تسويقي احترافي.
-فيما يلي نص حلقة بودكاست. اقرأه بعناية، ثم أنتج محتوى منظّماً بصيغة JSON فقط (بدون أي نص إضافي قبله أو بعده، بدون backticks).
+const PROMPT_TEMPLATE = (transcript: string, language: string) => {
+  const isArabic = language === 'ar';
+  const langInstruction = isArabic ? 'العربية الفصحى المعاصرة' : 'English';
 
-النص الكامل للحلقة:
+  return `
+You are a world-class content strategist and copywriter who has spent 15 years turning podcast conversations into content that stops people mid-scroll.
+
+Your job is not to summarize. Your job is to extract what makes this episode worth someone's time — and present it so compellingly that readers feel they'd be missing out if they didn't engage.
+
+Here is the full podcast transcript:
 """
 ${transcript}
 """
 
-أنتج JSON بالضبط بهذا الشكل (اللغة: ${language === 'ar' ? 'العربية الفصحى' : 'English'}):
+Produce a JSON object (no markdown, no backticks, no preamble) in ${langInstruction} with exactly these fields:
+
 {
-  "summary": "ملخص تنفيذي من 3-4 جمل",
-  "main_topics": ["موضوع 1", "موضوع 2", "موضوع 3"],
-  "key_insights": ["فكرة 1", "فكرة 2", "فكرة 3"],
-  "quotes": [{"text": "اقتباس", "speaker": "المتحدث"}],
-  "linkedin_post": "منشور LinkedIn 150-250 كلمة",
-  "twitter_thread": "خيط تغريدات X، كل تغريدة بسطر منفصل",
-  "instagram_caption": "تعليق Instagram مع هاشتاغات",
-  "youtube_description": "وصف YouTube 150-200 كلمة"
+  "summary": "3–4 sentences. Written as a smart human editor would write it — not a machine. Open with the sharpest insight or tension from the episode. Tell the reader what they'll gain. Make every word earn its place. No filler phrases like 'in this episode' or 'the hosts discuss'. No AI-sounding language.",
+
+  "main_topics": ["3–5 topics, each phrased as a crisp, specific noun phrase — not generic labels"],
+
+  "key_insights": ["4–6 insights. Each one a complete, standalone sentence that could be read out of context and still land. Write them as a journalist would write a pull quote — punchy, specific, worth sharing. Avoid vague statements."],
+
+  "quotes": [
+    {
+      "text": "Direct quote from the transcript that is genuinely interesting, surprising, or worth sharing. Must be verbatim from the transcript. 1–3 sentences max.",
+      "speaker": "Speaker name or role if identifiable, otherwise 'المتحدث' or 'Speaker'"
+    }
+  ],
+
+  "linkedin_post": "A post written for senior professionals who value their time. Open with a bold statement or question — no 'Excited to share' or emojis at the start. Make it earn the scroll. 3–4 short paragraphs. First paragraph: one strong hook sentence. Second: the core value from the episode. Third: a specific insight or stat. Close with a genuine question that sparks discussion. 150–220 words. Professional but human — sounds like a respected expert wrote it, not a social media manager.",
+
+  "twitter_thread": "A thread that earns retweets. Tweet 1: An opening that makes people stop scrolling — a counterintuitive statement, a specific number, or a tension. Tweets 2–6: Each tweet is ONE idea, stated precisely. No padding. No transitions like 'Here's what I learned'. Each tweet must work as a standalone. Final tweet: A punchy takeaway or call to action. Separate each tweet with a blank line. Number them 1/ 2/ etc.",
+
+  "instagram_caption": "Written for someone who reads captions before deciding to follow. First line: a hook that appears before 'more' — make it irresistible. Body: 3–5 short paragraphs, each with a single idea. Conversational but substantive. Sound like a knowledgeable friend, not a brand. Close with a genuine question to the audience. Then hashtags on separate lines. 120–180 words before hashtags.",
+
+  "youtube_description": "Optimized for both humans and search. First 2 sentences: what the episode covers and who it's for — this appears in search results, make it count. Then: 3–4 bullet points with the specific things viewers will learn (use • symbol). Then: a short paragraph on why this episode matters. No fluff. No 'Don't forget to like and subscribe' unless it's at the very end and brief. 160–200 words."
 }
+
+Critical rules:
+- Every output must sound like it was written by a skilled human who actually listened to this episode
+- Never use phrases like: 'in this episode', 'the hosts discuss', 'we explore', 'join us', 'dive into', 'delve into', 'it's important to note', 'in today's fast-paced world'
+- Be specific — use actual names, numbers, and ideas from the transcript
+- If the transcript is in Arabic, all outputs must be in ${langInstruction}
+- The goal: someone reads the output and immediately wants to listen to the episode
 `;
+};
 
 // دالة مساعدة: إرسال طلب Groq مع retry تلقائي عند 502/503
 async function transcribeWithRetry(
@@ -54,15 +80,13 @@ async function transcribeWithRetry(
     lastError = errText;
     console.log(`${chunkLabel} attempt ${attempt} failed: ${groqResponse.status} ${errText}`);
 
-    // 502/503 = خادم Groq مشغول مؤقتاً — ننتظر ونحاول مجدداً
     if ((groqResponse.status === 502 || groqResponse.status === 503) && attempt < maxRetries) {
-      const waitMs = attempt * 4000; // 4s ثم 8s
+      const waitMs = attempt * 4000;
       console.log(`Waiting ${waitMs}ms before retry...`);
       await new Promise((resolve) => setTimeout(resolve, waitMs));
       continue;
     }
 
-    // أي خطأ آخر (413, 400, 401...) لا فائدة من إعادة المحاولة
     throw new Error(`GROQ_${groqResponse.status}: ${errText}`);
   }
 
@@ -87,7 +111,6 @@ Deno.serve(async (req: Request) => {
       Deno.env.get('SERVICE_ROLE_KEY')!
     );
 
-    // جلب بيانات المشروع
     const { data: project, error: projectError } = await supabaseAdmin
       .from('projects')
       .select('id, user_id, language')
@@ -106,7 +129,7 @@ Deno.serve(async (req: Request) => {
       .update({ status: 'processing', processing_step: 'transcribe' })
       .eq('id', projectId);
 
-    // ── الخطوة 1: تحميل الملف الصوتي من Storage ──────────────────────────────
+    // ── الخطوة 1: تحميل الملف الصوتي ──────────────────────────────────────────
     const { data: audioBlob, error: downloadError } = await supabaseAdmin
       .storage
       .from('audio-files')
@@ -125,16 +148,15 @@ Deno.serve(async (req: Request) => {
 
     const audioBuffer = await audioBlob.arrayBuffer();
     const totalSize = audioBuffer.byteLength;
-    const MAX_CHUNK = 24 * 1024 * 1024; // 24MB — حد Groq الآمن
+    const MAX_CHUNK = 24 * 1024 * 1024;
 
     console.log(`Audio size: ${(totalSize / 1024 / 1024).toFixed(2)}MB`);
 
     const groqKey = Deno.env.get('GROQ_API_KEY')!;
     let transcript = '';
 
-    // ── الخطوة 2: تفريغ الصوت عبر Groq ────────────────────────────────────────
+    // ── الخطوة 2: تفريغ الصوت ──────────────────────────────────────────────────
     if (totalSize <= MAX_CHUNK) {
-      // ملف صغير — إرسال مباشر
       const formData = new FormData();
       formData.append('file', new Blob([audioBuffer], { type: 'audio/mpeg' }), 'audio.mp3');
       formData.append('model', 'whisper-large-v3-turbo');
@@ -153,12 +175,8 @@ Deno.serve(async (req: Request) => {
           { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
-
     } else {
-      // ملف كبير — معالجة أول 24MB فقط (≈ أول 40-45 دقيقة)
-      const totalMinutes = Math.round(totalSize / 1024 / 1024 / 0.5); // تقدير تقريبي
-      console.log(`Large file (${(totalSize / 1024 / 1024).toFixed(2)}MB) — processing first 24MB only`);
-
+      console.log(`Large file — processing first 24MB only`);
       const firstChunk = audioBuffer.slice(0, MAX_CHUNK);
 
       const formData = new FormData();
@@ -168,7 +186,6 @@ Deno.serve(async (req: Request) => {
 
       try {
         transcript = await transcribeWithRetry(formData, groqKey, 'first-chunk');
-        // نضيف ملاحظة في نهاية النص لتوضيح أن المعالجة جزئية
         transcript += `\n\n[ملاحظة: الحلقة أطول من 45 دقيقة — تم توليد المحتوى من أول 45 دقيقة فقط]`;
       } catch (groqErr) {
         console.log('GROQ_FIRST_CHUNK_FAILED:', String(groqErr));
@@ -209,7 +226,7 @@ Deno.serve(async (req: Request) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: PROMPT_TEMPLATE(transcript, project.language) }] }],
-          generationConfig: { temperature: 0.4, responseMimeType: 'application/json' },
+          generationConfig: { temperature: 0.6, responseMimeType: 'application/json' },
         }),
       }
     );
